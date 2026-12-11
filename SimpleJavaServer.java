@@ -42,17 +42,32 @@ public class SimpleJavaServer {
     // --- ============================ ---
     // --- DATABASE CONFIGURATION ---
     // --- ============================ ---
-    // !! IMPORTANT !!
-    // Change these values to match your MySQL setup.
-    //
-    // Added ?serverTimezone=UTC to prevent common connection errors.
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/netsim?serverTimezone=UTC";
-    private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "";
- // Common for XAMPP, change if you set one
-    // --- ============================ ---
+    private static final String DB_URL = System.getenv("DB_URL");
+    private static final String DB_USER = System.getenv("DB_USER");
+    private static final String DB_PASSWORD = System.getenv("DB_PASSWORD");
 
-    public static void main(String[] args) throws IOException {
+    private static void initializeDatabase() throws SQLException {
+        try (Connection connection = getDbConnection();
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS knowledge_base (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    problem TEXT NOT NULL, solution TEXT NOT NULL,
+                    source TEXT, added_by TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) CHARACTER SET utf8mb4
+                """);
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS forum_posts (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    title TEXT NOT NULL, details TEXT NOT NULL, author_id TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) CHARACTER SET utf8mb4
+                """);
+        }
+    }
+
+    public static void main(String[] args) throws IOException, SQLException {
         // Test the JDBC driver
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
@@ -67,7 +82,7 @@ public class SimpleJavaServer {
         }
         System.out.println("MySQL JDBC Driver loaded successfully.");
 
-        // Start the server
+        initializeDatabase();
         HttpServer server = HttpServer.create(new InetSocketAddress(8000), 0);
         System.out.println("Server started on http://localhost:8000");
 

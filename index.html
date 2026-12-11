@@ -49,7 +49,7 @@
             <div class="bg-white rounded-lg shadow-2xl p-8 max-w-2xl text-center">
                 <i data-lucide="server-crash" class="w-20 h-20 text-red-500 mx-auto"></i>
                 <h2 id="server-error-title" class="text-3xl font-bold text-gray-900 mt-4">Connection Error</h2>
-                <p id="server-error-message" class="text-lg text-gray-600 mt-2">Could not connect to the Java backend at <strong>http://localhost:8000</strong>.</p>
+                <p id="server-error-message" class="text-lg text-gray-600 mt-2">Could not connect to the Java backend at <strong>this server</strong>.</p>
                 
                 <div class="text-left bg-gray-50 p-4 rounded-lg mt-6">
                     <p class="font-semibold text-gray-700">This is an environment error, not a code bug. It means the `SimpleJavaServer.java` file is not running or is crashing.</p>
@@ -57,7 +57,7 @@
                     <ol id="server-error-steps" class="list-decimal list-inside text-sm text-gray-600 mt-2 space-y-1">
                         <li>Make sure you have compiled and are running the `SimpleJavaServer.java` file in your terminal.</li>
                         <li>Check the Java server's terminal for any errors (like `SQLException` or "Database connection error").</li>
-                        <li>Make sure the `DB_PASS` password in the Java file is correct.</li>
+                        <li>Make sure the DB_PASSWORD environment variable is correct.</li>
                         <li>Follow the `README.md` file carefully.</li>
                     </ol>
                 </div>
@@ -137,7 +137,7 @@
                             <div id="results-loading" class="h-full hidden flex-col items-center justify-center text-center text-gray-500">
                                 <div class="loader mb-4"></div>
                                 <h3 class="font-semibold text-gray-700">Calling Java server...</h3>
-                                <p class="text-sm">Waiting for response from http://localhost:8000 ...</p>
+                                <p class="text-sm">Waiting for response from this server ...</p>
                             </div>
 
                             <!-- Content State (Dynamically populated) -->
@@ -278,8 +278,8 @@
     <script type="module">
         
         // --- Global Variables ---
-        // The Java server is running on localhost:8000
-        const API_BASE_URL = "http://localhost:8000/api";
+        // Use the same origin as the dashboard.
+        const API_BASE_URL = "/api";
         let currentProblemCache = null; // Caches the last problem/solution for saving
         
         // --- UI Element References ---
@@ -396,7 +396,7 @@
                     [
                         "Did you compile and run the `SimpleJavaServer.java` file in your terminal?",
                         "Is the server still running? (You must leave the terminal open).",
-                        "Are you opening this `index.html` file from `http://localhost:8000` as instructed in the README?",
+                        "Are you opening this `index.html` file from `this server` as instructed in the README?",
                     ]
                 );
                 return false;
