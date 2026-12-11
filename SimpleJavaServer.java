@@ -130,6 +130,7 @@ public class SimpleJavaServer {
 
             File file = new File(filePath);
             if (file.exists() && !file.isDirectory()) {
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
                 exchange.sendResponseHeaders(200, file.length());
                 try (OutputStream os = exchange.getResponseBody()) {
                     Files.copy(file.toPath(), os);
@@ -155,6 +156,7 @@ public class SimpleJavaServer {
             }
 
             String requestBody = readRequestBody(exchange);
+            if (requestBody == null) return;
             Map<String, String> params = parseFormData(requestBody);
             String problem = params.getOrDefault("problem", "");
 
@@ -172,7 +174,7 @@ public class SimpleJavaServer {
             sendResponse(exchange, 200, "application/json", jsonResponse);
         }
 
-        private String analyzeProblem(String problem) {
+        private static String analyzeProblem(String problem) {
             String p = problem.toLowerCase();
             
             if (p.contains("wifi") && (p.contains("no internet") || p.contains("can't connect"))) {
@@ -229,6 +231,7 @@ public class SimpleJavaServer {
             }
 
             String requestBody = readRequestBody(exchange);
+            if (requestBody == null) return;
             Map<String, String> params = parseFormData(requestBody);
 
             String sql = "INSERT INTO knowledge_base (problem, solution, source, added_by) VALUES (?, ?, ?, ?)";
@@ -237,8 +240,8 @@ public class SimpleJavaServer {
                  PreparedStatement pstmt = conn.prepareStatement(sql)) {
                 
                 pstmt.setString(1, params.getOrDefault("problem", ""));
-                pstmt.setString(2, params.getOrDefault("solution", ""));
-                pstmt.setString(3, params.getOrDefault("source", "User"));
+                pstmt.setString(2, AnalyzeHandler.analyzeProblem(params.getOrDefault("problem", "")));
+                pstmt.setString(3, "Local Java AI");
                 pstmt.setString(4, "JavaServerUser"); // In a real app, you'd have auth
                 
                 int rowsAffected = pstmt.executeUpdate();
@@ -253,7 +256,7 @@ public class SimpleJavaServer {
                 System.err.println("--- DATABASE ERROR (KbSaveHandler) ---");
                 e.printStackTrace(); // This will print the full error trace
                 System.err.println("----------------------------------------");
-                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error: " + e.getMessage() + "\"}");
+                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error\"}");
             }
         }
     }
@@ -270,7 +273,7 @@ public class SimpleJavaServer {
                 return;
             }
 
-            String sql = "SELECT problem, solution, source, added_by, created_at FROM knowledge_base ORDER BY created_at DESC";
+            String sql = "SELECT problem, solution, source, added_by, created_at FROM knowledge_base ORDER BY created_at DESC LIMIT 100";
             StringBuilder jsonArray = new StringBuilder("[");
 
             try (Connection conn = getDbConnection();
@@ -296,7 +299,7 @@ public class SimpleJavaServer {
                 System.err.println("--- DATABASE ERROR (KbGetAllHandler) ---");
                 e.printStackTrace(); // This will print the full error trace
                 System.err.println("----------------------------------------");
-                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error: " + e.getMessage() + "\"}");
+                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error\"}");
                 return;
             }
 
@@ -319,6 +322,7 @@ public class SimpleJavaServer {
             }
 
             String requestBody = readRequestBody(exchange);
+            if (requestBody == null) return;
             Map<String, String> params = parseFormData(requestBody);
 
             String sql = "INSERT INTO forum_posts (title, details, author_id) VALUES (?, ?, ?)";
@@ -342,7 +346,7 @@ public class SimpleJavaServer {
                 System.err.println("--- DATABASE ERROR (ForumSaveHandler) ---");
                 e.printStackTrace(); // This will print the full error trace
                 System.err.println("----------------------------------------");
-                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error: " + e.getMessage() + "\"}");
+                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error\"}");
             }
         }
     }
@@ -359,7 +363,7 @@ public class SimpleJavaServer {
                 return;
             }
 
-            String sql = "SELECT title, details, author_id, created_at FROM forum_posts ORDER BY created_at DESC";
+            String sql = "SELECT title, details, author_id, created_at FROM forum_posts ORDER BY created_at DESC LIMIT 100";
             StringBuilder jsonArray = new StringBuilder("[");
 
             try (Connection conn = getDbConnection();
@@ -384,7 +388,7 @@ public class SimpleJavaServer {
                 System.err.println("--- DATABASE ERROR (ForumGetAllHandler) ---");
                 e.printStackTrace(); // This will print the full error trace
                 System.err.println("----------------------------------------");
-                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error: " + e.getMessage() + "\"}");
+                sendResponse(exchange, 500, "application/json", "{\"status\": \"error\", \"message\": \"Database error\"}");
                 return;
             }
 
@@ -404,17 +408,6 @@ public class SimpleJavaServer {
     private static void sendResponse(HttpExchange exchange, int statusCode, String contentType, String response) throws IOException {
         // This is the line I fixed. It used to be "..set"
         exchange.getResponseHeaders().set("Content-Type", contentType + "; charset=UTF-8");
-        // Set CORS headers to allow the browser (from file:// or localhost) to call the API
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type,Authorization");
-
-        // Handle preflight OPTIONS request
-        if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
-            exchange.sendResponseHeaders(204, -1); // No Content
-            return;
-        }
-
         byte[] responseBytes = response.getBytes("UTF-8");
         exchange.sendResponseHeaders(statusCode, responseBytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
@@ -427,7 +420,11 @@ public class SimpleJavaServer {
      */
     private static String readRequestBody(HttpExchange exchange) throws IOException {
         try (InputStream is = exchange.getRequestBody()) {
-            byte[] bytes = is.readAllBytes();
+            byte[] bytes = is.readNBytes(16385);
+            if (bytes.length > 16384) {
+                sendResponse(exchange, 413, "text/plain", "Request too large");
+                return null;
+            }
             return new String(bytes, "UTF-8");
         }
     }

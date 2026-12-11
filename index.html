@@ -375,9 +375,9 @@
                         [
                             "This is likely a **database connection problem**.",
                             "Check the Java server's terminal for `SQLException` or connection errors.",
-                            "Did you set the correct `DB_PASS` (password) in `SimpleJavaServer.java`?",
-                            "Is your MySQL server (XAMPP, etc.) running?",
-                            "Did you run the `database_schema.sql` file?"
+                            "Check the database credentials in Coolify.",
+                            "Is netsim-mysql healthy?",
+                            "Check the application startup logs for schema errors."
                         ]
                     );
                     return false;
@@ -757,7 +757,7 @@
                 <div class="p-4 hover:bg-gray-50">
                     <h4 class="font-semibold text-gray-800">${escapeHTML(item.problem)}</h4>
                     <div class="text-sm text-gray-600 mt-2 prose prose-sm max-w-none">
-                        ${item.solution} <!-- Solution is already HTML from server -->
+                        ${escapeHTML(item.solution).replace(/&lt;(\/?(?:h3|ul|li|p|strong))&gt;/g, '<$1>')}
                     </div>
                     <div class="text-xs text-gray-400 mt-2">
                         Source: ${escapeHTML(item.source || 'N/A')} | Added: ${new Date(item.created_at).toLocaleString()}
